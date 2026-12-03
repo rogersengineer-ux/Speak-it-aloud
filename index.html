@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Speak It · Read Aloud</title>
+<meta name="description" content="Paste any text and hear it read aloud in natural US, UK or Australian voices, with read-along highlighting.">
+<meta name="theme-color" content="#0d1126">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@400;600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+  /*
+   VOICE: calm, tactile, a listening room
+   IDEA: a glass audio deck with a lit reading page
+   PICTURE: the reading page itself, lit sentence by sentence
+   COLOUR and TYPE: deep indigo glass, violet and teal light; reader themes chosen by the user
+   LAYOUT: text, transport, voice, reading style; focus mode is the page alone
+  */
+  :root{
+    color-scheme:dark;
+    --bg1:#0d1126; --bg2:#1a1446; --ink:#eef1ff; --muted:#9aa3c7;
+    --glass:rgba(255,255,255,.065); --glass-hi:rgba(255,255,255,.12);
+    --edge:rgba(255,255,255,.14); --accent:#7c8cff; --accent2:#5ee1d4; --warm:#ffb86b;
+    --radius:22px;
+    /* reader (set by JS) */
+    --r-font:system-ui,sans-serif; --r-size:20px; --r-lh:1.7;
+    --r-bg:#0b0f24; --r-ink:#e9ecff; --r-dim:#7f87ad; --hc:#7c8cff;
+  }
+  *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+  html{background:var(--bg1)}
+  html,body{margin:0}
+  body{
+    font-family:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    color:var(--ink);background:var(--bg1);min-height:100vh;
+    padding:max(18px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));
+    overflow-x:clip;
+  }
+  body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+    background:radial-gradient(1200px 800px at 10% -10%,#2a2170 0%,transparent 60%),
+               radial-gradient(900px 700px at 110% 20%,#0f4f63 0%,transparent 55%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));}
+  .orb{position:fixed;border-radius:50%;filter:blur(60px);opacity:.45;z-index:-1;pointer-events:none;animation:drift 22s ease-in-out infinite alternate}
+  .orb.a{width:340px;height:340px;background:#6b5cff;top:-80px;left:-60px}
+  .orb.b{width:280px;height:280px;background:#20c5b5;bottom:-60px;right:-40px;animation-duration:28s}
+  .orb.c{width:200px;height:200px;background:#ff8f6b;top:45%;left:60%;opacity:.22;animation-duration:34s}
+  @keyframes drift{to{transform:translate(40px,30px) scale(1.12)}}
+
+  .wrap{max-width:780px;margin:0 auto;display:grid;gap:16px}
+  header{display:flex;align-items:center;gap:14px;padding:4px 4px 2px}
+  .logo{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;flex:none;
+    background:linear-gradient(145deg,#8f9bff,#5a49e6);
+    box-shadow:0 10px 24px rgba(90,73,230,.55), inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 6px rgba(0,0,0,.25)}
+  .logo svg{width:26px;height:26px}
+  h1{margin:0;font-size:1.55rem;letter-spacing:.2px}
+  .sub{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+
+  .glass{
+    background:linear-gradient(160deg,var(--glass-hi),var(--glass));
+    border:1px solid var(--edge);border-radius:var(--radius);
+    backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);
+    box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.25);
+    padding:16px;
+  }
+  .label{font-size:.78rem;color:var(--muted);margin:0 0 8px 4px;font-weight:600}
+  .label.gap{margin-top:16px}
+
+  /* ---------- text + reader page ---------- */
+  .stage{position:relative}
+  textarea,.reader{
+    width:100%;min-height:240px;max-height:56vh;resize:vertical;border-radius:16px;
+    border:1px solid rgba(255,255,255,.12);
+    background:var(--r-bg);color:var(--r-ink);
+    font-family:var(--r-font);font-size:var(--r-size);line-height:var(--r-lh);
+    padding:16px 18px;outline:none;
+    box-shadow:inset 0 3px 14px rgba(0,0,0,.35);
+    overflow:auto;transition:background .3s,color .3s;
+  }
+  textarea:focus{border-color:color-mix(in srgb,var(--hc) 70%,transparent);box-shadow:inset 0 3px 14px rgba(0,0,0,.35),0 0 0 3px color-mix(in srgb,var(--hc) 25%,transparent)}
+  textarea::placeholder{color:var(--r-dim)}
+  .reader{display:none;white-space:pre-wrap;overflow-wrap:break-word;scroll-behavior:auto}
+  .reader .s{border-radius:6px;transition:background .25s,color .25s;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .reader .s:hover{background:color-mix(in srgb,var(--r-ink) 7%,transparent)}
+  .reader .s.done{color:var(--r-dim)}
+  .reader .s.now{background:color-mix(in srgb,var(--hc) 24%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--hc) 24%,transparent)}
+  .reader .w{border-radius:5px}
+  .reader .w.on{background:var(--hc);box-shadow:0 0 0 2px var(--hc),0 3px 10px color-mix(in srgb,var(--hc) 45%,transparent);color:var(--hc-on)}
+  body.reading textarea{display:none}
+  body.reading .reader{display:block}
+
+  .backpill{position:absolute;left:50%;bottom:14px;transform:translate(-50%,10px);opacity:0;pointer-events:none;
+    border:1px solid rgba(255,255,255,.25);border-radius:30px;padding:9px 16px;font:inherit;font-weight:600;font-size:.88rem;color:var(--hc-on);cursor:pointer;
+    background:color-mix(in srgb,var(--hc) 85%,#000);box-shadow:0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.35);
+    transition:opacity .2s,transform .2s;z-index:70;display:flex;gap:6px;align-items:center}
+  .backpill svg{width:16px;height:16px}
+  .backpill.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  .meta{margin-left:auto;color:var(--muted);font-size:.85rem}
+
+  /* ---------- tactile controls ---------- */
+  .btn{
+    appearance:none;border:1px solid rgba(255,255,255,.16);color:var(--ink);font:inherit;font-weight:600;font-size:.9rem;
+    min-height:40px;padding:8px 14px;border-radius:13px;cursor:pointer;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
+    box-shadow:0 4px 0 rgba(0,0,0,.35),0 8px 18px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25);
+    transition:transform .08s,box-shadow .08s,background .2s;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08))}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35),0 3px 8px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.2)}
+  .btn svg{width:16px;height:16px}
+  .btn.hot{background:linear-gradient(180deg,#8f9bff,#5a49e6);border-color:rgba(255,255,255,.35);box-shadow:0 4px 0 #2c2190,0 8px 18px rgba(90,73,230,.4),inset 0 1px 0 rgba(255,255,255,.45)}
+  :focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+  .accents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .accent{
+    position:relative;border-radius:18px;padding:12px 10px 11px;text-align:center;cursor:pointer;user-select:none;
+    border:1px solid rgba(255,255,255,.12);
+    background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03));
+    box-shadow:0 5px 0 rgba(0,0,0,.35),0 10px 22px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.2);
+    transition:transform .1s,box-shadow .1s,background .25s,border-color .25s;
+  }
+  .accent:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.2)}
+  .accent .code{font-size:1.35rem;font-weight:800;letter-spacing:1px}
+  .accent .name{font-size:.78rem;color:var(--muted);margin-top:2px}
+  .accent .count{position:absolute;top:7px;right:9px;font-size:.66rem;color:var(--muted)}
+  .accent.on{border-color:rgba(160,170,255,.7);background:linear-gradient(180deg,rgba(124,140,255,.5),rgba(90,73,230,.28));
+    box-shadow:0 5px 0 rgba(40,30,120,.7),0 12px 28px rgba(90,73,230,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+  .accent.on .name,.accent.on .count{color:#dfe3ff}
+
+  .row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  select{
+    flex:1;min-width:200px;appearance:none;-webkit-appearance:none;font:inherit;font-size:16px;color:var(--ink);
+    padding:10px 38px 10px 14px;min-height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(5,8,24,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23aab' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.4);outline:none;
+  }
+  select option{background:#151a3a;color:#fff}
+  .switch{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.88rem;cursor:pointer;user-select:none;min-height:32px}
+  .switch input{position:absolute;opacity:0;width:1px;height:1px}
+  .switch .track{flex:none;width:40px;height:24px;border-radius:24px;background:rgba(0,0,0,.45);box-shadow:inset 0 2px 5px rgba(0,0,0,.5);position:relative;transition:background .2s}
+  .switch .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#fff,#c9cde6);box-shadow:0 2px 4px rgba(0,0,0,.4);transition:left .2s}
+  .switch input:checked + .track{background:var(--accent)}
+  .switch input:checked + .track::after{left:19px}
+  .switch input:focus-visible + .track{outline:2px solid var(--accent2);outline-offset:2px}
+  .switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 16px;margin-top:14px}
+
+  .sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+  .slider label{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted);margin:0 4px 6px}
+  .slider label b{color:var(--ink);font-weight:700}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:10px;background:rgba(0,0,0,.45);box-shadow:inset 0 2px 5px rgba(0,0,0,.55);outline:none;margin:8px 0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#fff,#c2c8ee);box-shadow:0 3px 8px rgba(0,0,0,.5),inset 0 -2px 3px rgba(0,0,0,.15);cursor:pointer;border:none}
+  input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#fff,#c2c8ee);box-shadow:0 3px 8px rgba(0,0,0,.5);cursor:pointer;border:none}
+
+  /* chips: fonts, themes, highlight colours */
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{appearance:none;cursor:pointer;font:inherit;color:var(--ink);min-height:44px;padding:8px 14px;border-radius:14px;
+    border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));
+    box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.2);transition:transform .08s,box-shadow .08s,border-color .2s}
+  .chip:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+  .chip.on{border-color:var(--accent2);box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 0 2px var(--accent2),inset 0 1px 0 rgba(255,255,255,.25)}
+  .chip.font{font-size:1rem}
+  .chip.theme{display:flex;align-items:center;gap:8px;font-size:.88rem}
+  .chip.theme i{display:grid;place-items:center;width:30px;height:26px;border-radius:7px;font-style:normal;font-weight:700;font-size:.8rem;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+  .dot{appearance:none;cursor:pointer;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.25);
+    box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.4),inset 0 -4px 8px rgba(0,0,0,.25);transition:transform .08s}
+  .dot:active{transform:translateY(3px)}
+  .dot.on{border-color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 0 3px var(--accent2),inset 0 2px 0 rgba(255,255,255,.4)}
+
+  /* transport */
+  .transport{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0 2px;flex-wrap:wrap}
+  .round{
+    width:52px;height:52px;border-radius:50%;display:grid;place-items:center;cursor:pointer;border:1px solid rgba(255,255,255,.16);color:var(--ink);flex:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));
+    box-shadow:0 5px 0 rgba(0,0,0,.35),0 10px 20px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.3);
+    transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:.85rem;
+  }
+  .round:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+  .round svg{width:22px;height:22px}
+  .play{
+    width:80px;height:80px;border:1px solid rgba(255,255,255,.35);
+    background:radial-gradient(circle at 35% 28%,#b9c1ff 0%,#7c8cff 35%,#4b3bd6 100%);
+    box-shadow:0 7px 0 #2c2190,0 18px 40px rgba(90,73,230,.6),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -6px 12px rgba(0,0,0,.25);
+  }
+  .play:active{box-shadow:0 2px 0 #2c2190,0 8px 20px rgba(90,73,230,.5),inset 0 2px 0 rgba(255,255,255,.45)}
+  .play svg{width:32px;height:32px}
+  body.speaking .play{animation:glow 1.8s ease-in-out infinite}
+  @keyframes glow{50%{box-shadow:0 7px 0 #2c2190,0 18px 52px rgba(124,140,255,.9),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -6px 12px rgba(0,0,0,.25)}}
+  .progress{height:8px;border-radius:8px;background:rgba(0,0,0,.4);box-shadow:inset 0 2px 4px rgba(0,0,0,.5);overflow:hidden;margin-top:14px}
+  .progress i,.fprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:8px;transition:width .35s ease}
+  .status{text-align:center;color:var(--muted);font-size:.85rem;margin-top:8px;min-height:1.2em}
+
+  .tip{border-left:3px solid var(--warm);background:rgba(255,184,107,.08);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:.88rem;line-height:1.5;color:#f3e6d6;display:none}
+  .tip.show{display:block}
+  details{color:var(--muted);font-size:.9rem;line-height:1.55}
+  details summary{cursor:pointer;color:var(--ink);font-weight:600;list-style:none;display:flex;align-items:center;gap:8px;min-height:32px}
+  details summary::-webkit-details-marker{display:none}
+  details summary::before{content:"›";display:inline-block;transition:transform .2s;font-size:1.2rem}
+  details[open] summary::before{transform:rotate(90deg)}
+  details ul{margin:8px 0 0;padding-left:20px}
+  details li{margin:4px 0}
+  details b{color:var(--ink)}
+  footer{text-align:center;color:#6c74a0;font-size:.8rem;padding-top:4px}
+  kbd{font-family:inherit;font-size:.75rem;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15)}
+
+  /* ---------- focus mode ---------- */
+  .fbar,.fprog{display:none}
+  body.focus{overflow:hidden}
+  body.focus .wrap > :not(.textcard){visibility:hidden}
+  body.focus .textcard{backdrop-filter:none;-webkit-backdrop-filter:none}
+  body.focus .reader{
+    position:fixed;inset:0;z-index:50;max-height:none;min-height:0;height:100%;border-radius:0;border:0;resize:none;box-shadow:none;
+    padding:max(64px,calc(env(safe-area-inset-top) + 40px)) max(22px,calc((100vw - 34em)/2)) 45vh;
+  }
+  body.focus .backpill{position:fixed;bottom:calc(110px + env(safe-area-inset-bottom))}
+  body.focus .fprog{display:block;position:fixed;top:0;left:0;right:0;height:4px;z-index:60;background:color-mix(in srgb,var(--r-ink) 10%,transparent)}
+  body.focus .fprog i{border-radius:0}
+  body.focus .fbar{
+    display:flex;position:fixed;z-index:60;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    align-items:center;gap:8px;padding:10px 12px;border-radius:30px;max-width:calc(100vw - 20px);
+    background:rgba(18,20,44,.72);border:1px solid rgba(255,255,255,.16);
+    backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
+    box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.2);
+    transition:opacity .35s,transform .35s;
+  }
+  body.focus.idle .fbar{opacity:0;transform:translate(-50%,24px);pointer-events:none}
+  body.focus.idle{cursor:none}
+  .fbar .round{width:44px;height:44px}
+  .fbar .round svg{width:19px;height:19px}
+  .fbar .play{width:58px;height:58px}
+  .fbar .play svg{width:26px;height:26px}
+  .fbar .sep{width:1px;height:28px;background:rgba(255,255,255,.15);flex:none}
+  .fbar .round.txt{font-size:.8rem;width:auto;min-width:44px;padding:0 10px;border-radius:22px}
+
+  @media (max-width:600px){
+    .sliders{grid-template-columns:minmax(0,1fr)}
+    h1{font-size:1.35rem}
+    .glass{padding:14px}
+    textarea,.reader{min-height:200px}
+    .accent .count{position:static;display:block;margin-top:3px;font-size:.62rem}
+    .accent .code{font-size:1.2rem}
+    .transport{gap:10px}
+    .round{width:46px;height:46px}
+    .play{width:72px;height:72px}
+    .fbar{gap:5px;padding:8px}
+    .fbar .round{width:40px;height:40px}
+    .fbar .play{width:52px;height:52px}
+    .fbar .sep{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){.orb,body.speaking .play{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+
+<main class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
+    </div>
+    <div>
+      <h1>Speak It</h1>
+      <p class="sub">Paste anything. Hear it read aloud, and read along.</p>
+    </div>
+  </header>
+
+  <section class="glass textcard">
+    <p class="label">Your text</p>
+    <div class="stage">
+      <textarea id="text" placeholder="Paste or type the text you want read aloud..." aria-label="Text to read"></textarea>
+      <div id="reader" class="reader" aria-live="off"></div>
+      <button class="backpill" id="backPill" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Back to reading
+      </button>
+    </div>
+    <div class="toolbar">
+      <button class="btn" id="pasteBtn" type="button" title="Paste from clipboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/></svg>Paste
+      </button>
+      <button class="btn" id="clearBtn" type="button" title="Clear text">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Clear
+      </button>
+      <button class="btn" id="editBtn" type="button" style="display:none" title="Back to editing">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit
+      </button>
+      <button class="btn hot" id="focusBtn" type="button" title="Focus mode (F)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Focus mode
+      </button>
+      <span class="meta" id="meta">0 words</span>
+    </div>
+  </section>
+
+  <section class="glass">
+    <div class="transport">
+      <button class="round" id="prevBtn" type="button" title="Previous sentence" aria-label="Previous sentence">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+      </button>
+      <button class="round play" id="playBtn" type="button" title="Play or pause (Ctrl+Enter)" aria-label="Play">
+        <svg class="pi" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="round" id="nextBtn" type="button" title="Next sentence" aria-label="Next sentence">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+      </button>
+      <button class="round" id="stopBtn" type="button" title="Stop" aria-label="Stop">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+    </div>
+    <div class="progress"><i class="bar"></i></div>
+    <div class="status" id="status">Ready</div>
+  </section>
+
+  <section class="glass">
+    <p class="label">Accent</p>
+    <div class="accents" role="radiogroup" aria-label="Accent">
+      <div class="accent" role="radio" tabindex="0" data-accent="us"><span class="count" id="c-us"></span><div class="code">US</div><div class="name">American</div></div>
+      <div class="accent" role="radio" tabindex="0" data-accent="uk"><span class="count" id="c-uk"></span><div class="code">UK</div><div class="name">British</div></div>
+      <div class="accent" role="radio" tabindex="0" data-accent="au"><span class="count" id="c-au"></span><div class="code">AU</div><div class="name">Australian</div></div>
+    </div>
+    <div class="row">
+      <select id="voice" aria-label="Voice"></select>
+      <button class="btn" id="sampleBtn" type="button" title="Hear a short sample">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7"/></svg>Sample
+      </button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="switch"><input type="checkbox" id="showAll"><span class="track"></span>Show all voices (including robotic ones)</label>
+    </div>
+    <div class="tip" id="tip"></div>
+    <div class="sliders">
+      <div class="slider">
+        <label for="rate">Speed <b id="rateVal">1.0×</b></label>
+        <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1">
+      </div>
+      <div class="slider">
+        <label for="pitch">Pitch <b id="pitchVal">1.0</b></label>
+        <input type="range" id="pitch" min="0.6" max="1.4" step="0.05" value="1">
+      </div>
+    </div>
+  </section>
+
+  <section class="glass">
+    <p class="label">Font</p>
+    <div class="chips" id="fonts"></div>
+    <div class="sliders">
+      <div class="slider">
+        <label for="size">Text size <b id="sizeVal">20px</b></label>
+        <input type="range" id="size" min="14" max="48" step="1" value="20">
+      </div>
+      <div class="slider">
+        <label for="lh">Line spacing <b id="lhVal">1.7</b></label>
+        <input type="range" id="lh" min="1.3" max="2.4" step="0.05" value="1.7">
+      </div>
+    </div>
+    <p class="label gap">Page colour</p>
+    <div class="chips" id="themes"></div>
+    <p class="label gap">Highlight colour</p>
+    <div class="chips" id="hls"></div>
+    <div class="switches">
+      <label class="switch"><input type="checkbox" id="autoScroll"><span class="track"></span>Auto-scroll to the spoken line</label>
+      <label class="switch"><input type="checkbox" id="wordHl"><span class="track"></span>Highlight each word as it's spoken</label>
+    </div>
+  </section>
+
+  <section class="glass">
+    <details id="help">
+      <summary>Getting the most natural voices</summary>
+      <p>This app uses the voices built into your device and browser, so voice quality depends on where you open it. Robotic voices are hidden by default.</p>
+      <ul>
+        <li><b>Windows PC or Mac:</b> open this page in <b>Microsoft Edge</b>. It includes free neural voices for all three accents (US: Aria, Jenny, Guy, Andrew, Emma; UK: Sonia, Ryan, Libby; AU: Natasha, William). Chrome on desktop has Google US and UK voices but no Australian one.</li>
+        <li><b>iPhone / iPad:</b> Settings › Accessibility › Spoken Content › Voices › English. Pick United States, United Kingdom or Australia and download an <b>Enhanced</b> or <b>Premium</b> voice (for example Ava, Zoe or Evan for US; Serena, Jamie or Stephanie for UK; Karen, Lee or Matilda for AU). Then reload this page.</li>
+        <li><b>Mac:</b> System Settings › Accessibility › Spoken Content › System Voice › Manage Voices, and download Premium English voices.</li>
+        <li><b>Android:</b> Settings › System › Languages › Text-to-speech output › Speech Services by Google › Install voice data › English, then download the Australia, United Kingdom and United States voices.</li>
+      </ul>
+      <p>Word-by-word highlighting works with Edge's Natural voices and Apple voices. Google's online voices only report whole sentences, so those highlight sentence by sentence.</p>
+      <p>Tap any sentence to jump there. Shortcuts: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> play or pause, <kbd>F</kbd> focus mode, and in focus mode <kbd>Space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> sentences, <kbd>Esc</kbd> exit.</p>
+    </details>
+  </section>
+
+  <footer>Runs entirely in your browser. Nothing you paste leaves your device.</footer>
+</main>
+
+<!-- focus mode chrome -->
+<div class="fprog"><i class="bar"></i></div>
+<div class="fbar" id="fbar" role="toolbar" aria-label="Focus mode controls">
+  <button class="round" id="fExit" type="button" title="Exit focus mode (Esc)" aria-label="Exit focus mode">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+  </button>
+  <button class="round txt" id="fSmaller" type="button" title="Smaller text" aria-label="Smaller text">A−</button>
+  <button class="round txt" id="fBigger" type="button" title="Bigger text" aria-label="Bigger text" style="font-size:1rem">A+</button>
+  <span class="sep"></span>
+  <button class="round" id="fPrev" type="button" aria-label="Previous sentence"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+  <button class="round play" id="fPlay" type="button" aria-label="Play"><svg class="pi" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
+  <button class="round" id="fNext" type="button" aria-label="Next sentence"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  <span class="sep"></span>
+  <button class="round txt" id="fSpeed" type="button" title="Change speed" aria-label="Change speed">1.0×</button>
+</div>
+
+<script>
+{
+  'use strict';
+  const synth = window.speechSynthesis;
+  const $ = id => document.getElementById(id);
+  const els = {
+    text:$('text'), reader:$('reader'), meta:$('meta'), voice:$('voice'), showAll:$('showAll'), tip:$('tip'),
+    rate:$('rate'), pitch:$('pitch'), rateVal:$('rateVal'), pitchVal:$('pitchVal'),
+    size:$('size'), lh:$('lh'), sizeVal:$('sizeVal'), lhVal:$('lhVal'),
+    play:$('playBtn'), stop:$('stopBtn'), prev:$('prevBtn'), next:$('nextBtn'),
+    status:$('status'), paste:$('pasteBtn'), clear:$('clearBtn'), edit:$('editBtn'), sample:$('sampleBtn'),
+    focus:$('focusBtn'), back:$('backPill'), autoScroll:$('autoScroll'), wordHl:$('wordHl'),
+    fSpeed:$('fSpeed')
+  };
+
+  const ACCENTS = {
+    us:{lang:'en-us', label:'American', sample:"Hi there. This is how I sound reading your text in an American accent."},
+    uk:{lang:'en-gb', label:'British',  sample:"Hello. This is how I sound reading your text in a British accent."},
+    au:{lang:'en-au', label:'Australian', sample:"G'day. This is how I sound reading your text in an Australian accent."}
+  };
+
+  const FONTS = {
+    clean:   {name:'Clean',   css:'ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,Roboto,sans-serif'},
+    book:    {name:'Book',    css:'"Literata",Georgia,"Times New Roman",serif'},
+    legible: {name:'Hyperlegible', css:'"Atkinson Hyperlegible",Verdana,system-ui,sans-serif'},
+    lexend:  {name:'Lexend',  css:'"Lexend",system-ui,sans-serif'}
+  };
+  const THEMES = {
+    midnight:{name:'Midnight', bg:'#0b0f24', ink:'#e9ecff', dim:'#7c84aa', on:'#ffffff'},
+    slate:   {name:'Slate',    bg:'#1f2632', ink:'#dfe5ef', dim:'#7d8898', on:'#ffffff'},
+    paper:   {name:'Paper',    bg:'#fbfaf6', ink:'#1f2129', dim:'#9a9ca6', on:'#111111'},
+    sepia:   {name:'Sepia',    bg:'#f3e9d2', ink:'#3d3023', dim:'#a3917a', on:'#1d150c'},
+    contrast:{name:'High contrast', bg:'#000000', ink:'#ffffff', dim:'#8f8f8f', on:'#000000'}
+  };
+  const HLS = {violet:'#7c8cff', teal:'#21c7b8', amber:'#ffb020', pink:'#ff5c9a', green:'#4cd964'};
+  const HL_ON = {violet:'#ffffff', teal:'#03201d', amber:'#241500', pink:'#ffffff', green:'#062a10'};
+
+  const UA = navigator.userAgent;
+  const isIOS = /iP(hone|ad|od)/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(UA);
+  const isEdge = /Edg\//.test(UA);
+  const isMac = /Macintosh/.test(UA) && !isIOS;
+
+  // ---------- storage ----------
+  const store = {
+    get(k, d){ try{ const v = localStorage.getItem('speakit.'+k); return v === null ? d : JSON.parse(v); }catch{ return d; } },
+    set(k, v){ try{ localStorage.setItem('speakit.'+k, JSON.stringify(v)); }catch{} }
+  };
+  const buzz = (ms = 10) => { try{ navigator.vibrate && navigator.vibrate(ms); }catch{} };
+
+  // ---------- reading style ----------
+  const style = Object.assign({font:'clean', size:20, lh:1.7, theme:'midnight', hl:'violet', autoScroll:true, words:true}, store.get('style', {}));
+  if (!FONTS[style.font]) style.font = 'clean';
+  if (!THEMES[style.theme]) style.theme = 'midnight';
+  if (!HLS[style.hl]) style.hl = 'violet';
+
+  function applyStyle(save = true){
+    const r = document.documentElement.style, t = THEMES[style.theme];
+    r.setProperty('--r-font', FONTS[style.font].css);
+    r.setProperty('--r-size', style.size + 'px');
+    r.setProperty('--r-lh', style.lh);
+    r.setProperty('--r-bg', t.bg); r.setProperty('--r-ink', t.ink); r.setProperty('--r-dim', t.dim); r.setProperty('--r-on', t.on);
+    r.setProperty('--hc', HLS[style.hl]); r.setProperty('--hc-on', HL_ON[style.hl]);
+    els.size.value = style.size; els.sizeVal.textContent = style.size + 'px';
+    els.lh.value = style.lh; els.lhVal.textContent = (+style.lh).toFixed(2).replace(/0$/,'');
+    els.autoScroll.checked = style.autoScroll; els.wordHl.checked = style.words;
+    document.querySelectorAll('[data-font]').forEach(b => b.classList.toggle('on', b.dataset.font === style.font));
+    document.querySelectorAll('[data-theme-k]').forEach(b => b.classList.toggle('on', b.dataset.themeK === style.theme));
+    document.querySelectorAll('[data-hl]').forEach(b => b.classList.toggle('on', b.dataset.hl === style.hl));
+    if (!style.words) clearWord();
+    if (save) store.set('style', style);
+  }
+
+  $('fonts').innerHTML = Object.entries(FONTS).map(([k,f]) =>
+    `<button type="button" class="chip font" data-font="${k}" style="font-family:${f.css.replace(/"/g,'&quot;')}">${f.name}</button>`).join('');
+  $('themes').innerHTML = Object.entries(THEMES).map(([k,t]) =>
+    `<button type="button" class="chip theme" data-theme-k="${k}"><i style="background:${t.bg};color:${t.ink}">Aa</i>${t.name}</button>`).join('');
+  $('hls').innerHTML = Object.entries(HLS).map(([k,c]) =>
+    `<button type="button" class="dot" data-hl="${k}" aria-label="${k} highlight" title="${k[0].toUpperCase()+k.slice(1)}" style="background:${c}"></button>`).join('');
+
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-font]'), t = e.target.closest('[data-theme-k]'), h = e.target.closest('[data-hl]');
+    if (f){ style.font = f.dataset.font; }
+    else if (t){ style.theme = t.dataset.themeK; }
+    else if (h){ style.hl = h.dataset.hl; }
+    else return;
+    buzz(8); applyStyle(); keepPlace();
+  });
+  els.size.addEventListener('input', () => { style.size = +els.size.value; applyStyle(); keepPlace(); });
+  els.lh.addEventListener('input', () => { style.lh = +els.lh.value; applyStyle(); keepPlace(); });
+  els.autoScroll.addEventListener('change', () => { style.autoScroll = els.autoScroll.checked; applyStyle(); if (style.autoScroll) resumeFollow(); });
+  els.wordHl.addEventListener('change', () => { style.words = els.wordHl.checked; applyStyle(); });
+
+  // ---------- voice quality ranking ----------
+  const ROBOTIC = new Set(['albert','bad','bahh','bells','boing','bubbles','cellos','good','jester','organ','pipe','superstar',
+    'trinoids','whisper','wobble','zarvox','junior','ralph','kathy','fred','princess','deranged','hysterical','grandma',
+    'grandpa','eddy','flo','reed','rocko','sandy','shelley','espeak','vicki','victoria','bruce','agnes']);
+  const APPLE_GOOD = ['samantha','alex','ava','allison','tom','nicky','evan','zoe','joelle','nathan','noelle','susan',
+    'daniel','kate','serena','oliver','stephanie','jamie','arthur','martha','karen','lee','matilda','gordon','catherine','aaron'];
+  const normLang = l => (l || '').replace('_','-').toLowerCase();
+
+  function scoreVoice(v){
+    const n = v.name.toLowerCase();
+    const first = n.replace(/^(microsoft|google|apple)\s+/,'').split(/[\s(]/)[0];
+    if (ROBOTIC.has(first) || n.includes('espeak')) return -100;
+    let s = 0;
+    if (/natural|neural/.test(n)) s += 100;
+    if (/premium/.test(n)) s += 90;
+    if (/enhanced/.test(n)) s += 70;
+    if (/siri/.test(n)) s += 60;
+    if (/google/.test(n)) s += 50;
+    if (APPLE_GOOD.includes(first) && !/microsoft/.test(n)) s += 40;
+    if (isAndroid && !/microsoft/.test(n)) s += 50;
+    if (/microsoft/.test(n) && !/natural|online/.test(n)) s -= 40;
+    if (/multilingual/.test(n)) s -= 5;
+    return s;
+  }
+  const GOOD = 30;
+  function tierLabel(s, v){
+    const n = v.name.toLowerCase();
+    if (/natural|neural/.test(n)) return 'Natural';
+    if (/premium/.test(n)) return 'Premium';
+    if (/enhanced/.test(n)) return 'Enhanced';
+    return s >= GOOD ? 'Good' : 'Basic';
+  }
+  function prettyName(v){
+    return v.name.replace(/^(Microsoft|Google|Apple)\s+/i,'').replace(/\s*Online\s*\(Natural\)/i,'')
+      .replace(/\s*-\s*English.*$/i,'').replace(/\s*\((English|Enhanced|Premium)[^)]*\)\)?/gi,'')
+      .replace(/^English\s*/i,'').trim() || v.name;
+  }
+
+  let allVoices = [];
+  let accent = store.get('accent','us');
+  if (!ACCENTS[accent]) accent = 'us';
+
+  function voicesFor(acc){
+    const want = ACCENTS[acc].lang;
+    return allVoices.filter(v => normLang(v.lang) === want).map(v => ({v, s:scoreVoice(v)}))
+      .sort((a,b) => b.s - a.s || a.v.name.localeCompare(b.v.name));
+  }
+  function loadVoices(){
+    const list = synth ? synth.getVoices() : [];
+    if (!list.length) return false;
+    allVoices = list;
+    for (const k of Object.keys(ACCENTS)){
+      const g = voicesFor(k).filter(x => x.s >= GOOD).length;
+      $('c-'+k).textContent = g ? g + (g === 1 ? ' voice' : ' voices') : '';
+    }
+    renderVoiceList();
+    return true;
+  }
+  function renderVoiceList(){
+    const ranked = voicesFor(accent);
+    const good = ranked.filter(x => x.s >= GOOD);
+    const all = els.showAll.checked;
+    const shown = all ? ranked : (good.length ? good : ranked.filter(x => x.s > -100));
+    els.voice.innerHTML = '';
+    if (!shown.length){
+      const o = document.createElement('option');
+      o.value = ''; o.textContent = `Device default ${ACCENTS[accent].label} voice`;
+      els.voice.appendChild(o);
+    } else {
+      for (const {v,s} of shown){
+        const o = document.createElement('option');
+        o.value = v.voiceURI; o.textContent = `${prettyName(v)}  ·  ${tierLabel(s, v)}`;
+        els.voice.appendChild(o);
+      }
+      const saved = store.get('voice.'+accent, null);
+      if (saved && shown.some(x => x.v.voiceURI === saved)) els.voice.value = saved;
+    }
+    updateTip(good.length);
+  }
+  function updateTip(goodCount){
+    const name = ACCENTS[accent].label;
+    let msg = '';
+    if (allVoices.length && !goodCount){
+      if (isIOS || isMac) msg = `No natural ${name} voice is installed yet. Download one in Settings › Accessibility › Spoken Content › Voices › English, choose an Enhanced or Premium voice, then reload.`;
+      else if (isAndroid) msg = `No ${name} voice found. Install it in Settings › Languages › Text-to-speech output › Speech Services by Google › Install voice data.`;
+      else if (!isEdge) msg = `This browser has no natural ${name} voice. Open this page in Microsoft Edge for free neural ${name} voices.`;
+      else msg = `No natural ${name} voice found. Check your connection: Edge's natural voices stream from Microsoft.`;
+    }
+    els.tip.textContent = msg;
+    els.tip.classList.toggle('show', !!msg);
+  }
+  const currentVoice = () => allVoices.find(v => v.voiceURI === els.voice.value) || null;
+
+  // ---------- text chunking ----------
+  const MAX = 220;
+  function chunkText(text){
+    const DOT = '․';
+    const clean = text.replace(/\r/g,'').replace(/[ \t]+/g,' ').trim()
+      .replace(/\.{3}/g, '…')
+      .replace(/\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|Ft|vs|etc|approx|dept|est|Inc|Ltd|Co|Corp|No|Vol|Fig|Gen|Gov|Sen|Rep|Capt|Lt|Sgt)\./g, '$1'+DOT)
+      .replace(/\b(e)\.(g)\./gi, '$1'+DOT+'$2'+DOT).replace(/\b(i)\.(e)\./gi, '$1'+DOT+'$2'+DOT)
+      .replace(/(\d)\.(\d)/g, '$1'+DOT+'$2')
+      .replace(/\b([A-Z])\.(?=\s?[A-Z])/g, '$1'+DOT)
+      .replace(/\.(?=\s+[a-z])/g, DOT);
+    if (!clean) return [];
+    const out = [];
+    for (const p of clean.split(/\n+/)){
+      const startLen = out.length;
+      const sentences = p.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [p];
+      for (let s of sentences){
+        s = s.trim();
+        if (!s) continue;
+        if (s.length <= MAX){ out.push(s); continue; }
+        let buf = '';
+        for (const part of s.split(/(?<=[,;:])\s+/)){
+          if ((buf + ' ' + part).trim().length <= MAX){ buf = (buf + ' ' + part).trim(); continue; }
+          if (buf) out.push(buf);
+          if (part.length <= MAX){ buf = part; continue; }
+          buf = '';
+          for (const w of part.split(' ')){
+            if ((buf + ' ' + w).trim().length > MAX){ out.push(buf); buf = w; }
+            else buf = (buf + ' ' + w).trim();
+          }
+        }
+        if (buf) out.push(buf);
+      }
+      if (out.length > startLen) out[out.length - 1] += '\n';
+    }
+    return out.map(c => c.replace(/․/g, '.')).filter(c => /[\p{L}\p{N}]/u.test(c));
+  }
+
+  // ---------- reader rendering ----------
+  const state = { chunks:[], words:[], src:'', idx:0, playing:false, paused:false, token:0, word:null };
+  let keepAlive = null, wakeLock = null;
+
+  function renderReader(){
+    const frag = document.createDocumentFragment();
+    state.words = [];
+    state.chunks.forEach((c, i) => {
+      const t = c.trim();
+      const sp = document.createElement('span');
+      sp.className = 's'; sp.dataset.i = i;
+      const ws = []; let last = 0;
+      t.replace(/\S+/g, (m, off) => {
+        if (off > last) sp.append(t.slice(last, off));
+        const w = document.createElement('span');
+        w.className = 'w'; w.textContent = m;
+        sp.append(w); ws.push({o:off, el:w});
+        last = off + m.length;
+        return m;
+      });
+      frag.append(sp, c.endsWith('\n') ? '\n\n' : ' ');
+      state.words.push(ws);
+    });
+    els.reader.replaceChildren(frag);
+  }
+
+  function prepare(){
+    const txt = els.text.value;
+    if (txt !== state.src || !state.chunks.length){
+      const chunks = chunkText(txt);
+      if (!chunks.length) return false;
+      state.chunks = chunks; state.src = txt; state.idx = 0;
+      renderReader();
+    }
+    document.body.classList.add('reading');
+    els.edit.style.display = '';
+    return true;
+  }
+
+  // ---------- auto-scroll ----------
+  let holdUntil = 0;
+  function follow(el, force){
+    if (!el || (!style.autoScroll && !force)) return;
+    if (!force && Date.now() < holdUntil) return;
+    const box = els.reader;
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const rel = r.top - b.top;
+    const top = b.height * 0.22, bottom = b.height * (document.body.classList.contains('focus') ? 0.55 : 0.62);
+    if (force || rel < top || rel + Math.min(r.height, b.height * 0.3) > bottom){
+      const target = box.scrollTop + rel - b.height * 0.3;
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.scrollTo({top: Math.max(0, target), behavior: reduce ? 'auto' : 'smooth'});
+    }
+  }
+  function currentEl(){ return state.word || els.reader.children[state.idx]; }
+  function userScrolled(){
+    if (!document.body.classList.contains('reading') || !style.autoScroll) return;
+    holdUntil = Date.now() + 5000;
+    els.back.classList.add('show');
+    clearTimeout(userScrolled.t);
+    userScrolled.t = setTimeout(() => { els.back.classList.remove('show'); if (state.playing) follow(currentEl(), true); }, 5000);
+  }
+  function resumeFollow(){
+    holdUntil = 0; els.back.classList.remove('show'); clearTimeout(userScrolled.t);
+    follow(currentEl(), true);
+  }
+  ['wheel','touchmove'].forEach(ev => els.reader.addEventListener(ev, userScrolled, {passive:true}));
+  els.reader.addEventListener('keydown', e => { if (/Arrow(Up|Down)|Page(Up|Down)|Home|End/.test(e.key)) userScrolled(); });
+  els.back.addEventListener('click', () => { buzz(8); resumeFollow(); });
+  // keep the spoken line in view after a size, spacing or font change
+  function keepPlace(){ if (document.body.classList.contains('reading')) requestAnimationFrame(() => follow(currentEl(), true)); }
+
+  // ---------- highlighting ----------
+  function clearWord(){ if (state.word){ state.word.classList.remove('on'); state.word = null; } }
+  function highlight(){
+    clearWord();
+    const spans = els.reader.children;
+    for (let i = 0; i < spans.length; i++){
+      spans[i].classList.toggle('done', i < state.idx);
+      spans[i].classList.toggle('now', i === state.idx);
+    }
+    follow(spans[state.idx]);
+    setProgress(state.chunks.length ? state.idx / state.chunks.length : 0);
+  }
+  function markWord(ci, charIndex){
+    const ws = state.words[ci];
+    if (!ws || !ws.length) return;
+    let lo = 0, hi = ws.length - 1, k = 0;
+    while (lo <= hi){ const m = (lo + hi) >> 1; if (ws[m].o <= charIndex){ k = m; lo = m + 1; } else hi = m - 1; }
+    const el = ws[k].el;
+    if (el === state.word) return;
+    clearWord();
+    el.classList.add('on'); state.word = el;
+    follow(el);
+  }
+  function setProgress(p){ document.querySelectorAll('.bar').forEach(b => b.style.width = (p * 100) + '%'); }
+
+  // ---------- playback ----------
+  function setPlaying(on){
+    document.querySelectorAll('.pi').forEach(svg => svg.innerHTML = on
+      ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>' : '<path d="M8 5v14l11-7z"/>');
+    [els.play, $('fPlay')].forEach(b => b.setAttribute('aria-label', on ? 'Pause' : 'Play'));
+    document.body.classList.toggle('speaking', on);
+    if (!on) wake();
+  }
+  const setStatus = t => { els.status.textContent = t; };
+  async function holdWake(on){
+    try{
+      if (on && 'wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+      if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+    }catch{}
+  }
+
+  function speakChunk(){
+    const my = state.token;
+    if (state.idx >= state.chunks.length){ finish(); return; }
+    const u = new SpeechSynthesisUtterance(state.chunks[state.idx].trim());
+    const v = currentVoice();
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : ACCENTS[accent].lang;
+    u.rate = parseFloat(els.rate.value);
+    u.pitch = parseFloat(els.pitch.value);
+    const ci = state.idx;
+    u.onboundary = e => {
+      if (my !== state.token || !style.words) return;
+      if (e.name && e.name !== 'word') return;
+      markWord(ci, e.charIndex);
+    };
+    u.onend = () => { if (my !== state.token) return; state.idx++; speakChunk(); };
+    u.onerror = e => {
+      if (my !== state.token) return;
+      if (e.error === 'interrupted' || e.error === 'canceled') return;
+      if (e.error === 'not-allowed'){ halt(); setStatus('Tap Play to start (your browser needs a tap first)'); return; }
+      state.idx++; speakChunk();
+    };
+    highlight();
+    setStatus(`Reading ${state.idx + 1} of ${state.chunks.length}  ·  ${v ? prettyName(v) : ACCENTS[accent].label}`);
+    synth.speak(u);
+  }
+
+  function startKeepAlive(){
+    clearInterval(keepAlive);
+    if (isAndroid || isIOS) return;
+    keepAlive = setInterval(() => {
+      if (state.playing && synth.speaking && !synth.paused){ synth.pause(); synth.resume(); }
+    }, 9000);
+  }
+
+  function playFrom(i){
+    if (!synth){ setStatus('Sorry, this browser does not support speech.'); return; }
+    state.token++;
+    synth.cancel();
+    state.idx = Math.max(0, Math.min(i, state.chunks.length - 1));
+    state.playing = true; state.paused = false;
+    setPlaying(true); startKeepAlive(); holdWake(true);
+    speakChunk();
+  }
+
+  function halt(){
+    state.token++;
+    if (synth) synth.cancel();
+    state.playing = false;
+    setPlaying(false); clearInterval(keepAlive); holdWake(false);
+  }
+  function pause(){
+    halt(); state.paused = true;
+    setStatus(`Paused at ${state.idx + 1} of ${state.chunks.length}`);
+  }
+  function stop(){
+    halt(); state.paused = false; state.idx = 0;
+    exitFocus();
+    document.body.classList.remove('reading');
+    els.edit.style.display = 'none';
+    els.back.classList.remove('show');
+    setProgress(0); clearWord();
+    setStatus('Ready');
+  }
+  function finish(){
+    state.playing = false; state.paused = false;
+    setPlaying(false); clearInterval(keepAlive); holdWake(false);
+    clearWord(); setProgress(1);
+    for (const sp of els.reader.children){ sp.classList.remove('now'); sp.classList.add('done'); }
+    setStatus('Finished  ·  tap Play to hear it again');
+    state.idx = 0;
+    buzz([10,60,10]);
+  }
+
+  function togglePlay(){
+    buzz(12);
+    if (state.playing){ pause(); return; }
+    if (!prepare()){ setStatus('Paste some text first'); els.text.focus(); buzz([8,40,8]); return; }
+    playFrom(state.idx);
+  }
+  function skip(d){
+    if (!state.chunks.length) return;
+    buzz(8);
+    const to = Math.max(0, Math.min(state.idx + d, state.chunks.length - 1));
+    if (state.playing) playFrom(to);
+    else { state.idx = to; highlight(); setStatus(`Ready at ${to + 1} of ${state.chunks.length}`); }
+  }
+
+  // ---------- focus mode ----------
+  let idleT;
+  function wake(){
+    document.body.classList.remove('idle');
+    clearTimeout(idleT);
+    if (state.playing && document.body.classList.contains('focus'))
+      idleT = setTimeout(() => document.body.classList.add('idle'), 2600);
+  }
+  function enterFocus(){
+    if (!prepare()){ setStatus('Paste some text first'); els.text.focus(); buzz([8,40,8]); return; }
+    buzz(14);
+    document.body.classList.add('focus');
+    if (!state.playing) highlight();
+    wake();
+    requestAnimationFrame(() => follow(currentEl(), true));
+    try{ const d = document.documentElement; if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen().catch(() => {}); }catch{}
+    $('fPlay').focus({preventScroll:true});
+  }
+  function exitFocus(){
+    if (!document.body.classList.contains('focus')) return;
+    document.body.classList.remove('focus','idle');
+    clearTimeout(idleT);
+    try{ if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }catch{}
+    requestAnimationFrame(() => follow(currentEl(), true));
+  }
+  ['mousemove','touchstart','keydown'].forEach(ev => document.addEventListener(ev, () => {
+    if (document.body.classList.contains('focus')) wake();
+  }, {passive:true}));
+
+  const SPEEDS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+  function setRate(v){
+    els.rate.value = v; syncSliders(); store.set('rate', String(v)); updateMeta();
+    if (state.playing) playFrom(state.idx);
+  }
+  function bump(d){ style.size = Math.max(14, Math.min(48, style.size + d)); applyStyle(); keepPlace(); buzz(8); }
+
+  $('fExit').addEventListener('click', () => { buzz(10); exitFocus(); });
+  $('fPlay').addEventListener('click', togglePlay);
+  $('fPrev').addEventListener('click', () => skip(-1));
+  $('fNext').addEventListener('click', () => skip(1));
+  $('fSmaller').addEventListener('click', () => bump(-2));
+  $('fBigger').addEventListener('click', () => bump(2));
+  els.fSpeed.addEventListener('click', () => {
+    buzz(8);
+    const cur = parseFloat(els.rate.value);
+    setRate(SPEEDS.find(s => s > cur + 0.01) || SPEEDS[0]);
+  });
+  els.focus.addEventListener('click', enterFocus);
+
+  // ---------- UI wiring ----------
+  function selectAccent(a, live){
+    accent = a; store.set('accent', a);
+    document.querySelectorAll('.accent').forEach(el => {
+      const on = el.dataset.accent === a;
+      el.classList.toggle('on', on); el.setAttribute('aria-checked', on);
+    });
+    renderVoiceList();
+    if (live && state.playing) playFrom(state.idx);
+  }
+  document.querySelectorAll('.accent').forEach(el => {
+    el.addEventListener('click', () => { buzz(10); selectAccent(el.dataset.accent, true); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectAccent(el.dataset.accent, true); } });
+  });
+  els.voice.addEventListener('change', () => {
+    store.set('voice.'+accent, els.voice.value); buzz(8);
+    if (state.playing) playFrom(state.idx);
+  });
+  els.showAll.addEventListener('change', () => { store.set('showAll', els.showAll.checked); renderVoiceList(); });
+
+  els.sample.addEventListener('click', () => {
+    buzz(10);
+    if (state.playing) pause();
+    state.token++; synth.cancel();
+    const u = new SpeechSynthesisUtterance(ACCENTS[accent].sample);
+    const v = currentVoice();
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : ACCENTS[accent].lang;
+    u.rate = parseFloat(els.rate.value); u.pitch = parseFloat(els.pitch.value);
+    synth.speak(u);
+  });
+
+  function syncSliders(){
+    const r = parseFloat(els.rate.value).toFixed(2).replace(/0$/,'') + '×';
+    els.rateVal.textContent = r; els.fSpeed.textContent = r;
+    els.pitchVal.textContent = parseFloat(els.pitch.value).toFixed(2).replace(/0$/,'');
+  }
+  let sliderTimer;
+  [els.rate, els.pitch].forEach(r => r.addEventListener('input', () => {
+    syncSliders(); store.set(r.id, r.value); updateMeta();
+    clearTimeout(sliderTimer);
+    sliderTimer = setTimeout(() => { if (state.playing) playFrom(state.idx); }, 450);
+  }));
+
+  function updateMeta(){
+    const words = (els.text.value.match(/\S+/g) || []).length;
+    const mins = words / (165 * parseFloat(els.rate.value));
+    const t = words ? (mins < 1 ? `${Math.max(1, Math.round(mins*60))} sec` : `${Math.round(mins)} min`) : '';
+    els.meta.textContent = `${words.toLocaleString()} word${words === 1 ? '' : 's'}${t ? '  ·  ~' + t : ''}`;
+  }
+  let saveTimer;
+  els.text.addEventListener('input', () => {
+    updateMeta();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => store.set('text', els.text.value.slice(0, 200000)), 400);
+  });
+
+  els.paste.addEventListener('click', async () => {
+    buzz(10);
+    try{
+      const t = await navigator.clipboard.readText();
+      if (t){ stop(); els.text.value = t; els.text.dispatchEvent(new Event('input')); setStatus('Pasted. Tap Play.'); }
+      else setStatus('Clipboard is empty');
+    }catch{
+      stop(); els.text.focus(); els.text.select();
+      setStatus(isIOS || isAndroid ? 'Long-press the text box and choose Paste' : 'Press Ctrl+V (or Cmd+V) to paste');
+    }
+  });
+  els.clear.addEventListener('click', () => { buzz(10); stop(); els.text.value = ''; els.text.dispatchEvent(new Event('input')); els.text.focus(); });
+  els.edit.addEventListener('click', () => { buzz(8); stop(); els.text.focus(); });
+
+  els.reader.addEventListener('click', e => {
+    if (document.body.classList.contains('idle')){ wake(); return; }
+    const sp = e.target.closest('.s');
+    if (!sp) return;
+    buzz(8); resumeFollow();
+    playFrom(parseInt(sp.dataset.i, 10));
+  });
+
+  els.play.addEventListener('click', togglePlay);
+  els.stop.addEventListener('click', () => { buzz(12); stop(); });
+  els.prev.addEventListener('click', () => skip(-1));
+  els.next.addEventListener('click', () => skip(1));
+
+  document.addEventListener('keydown', e => {
+    const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+    const inFocus = document.body.classList.contains('focus');
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); togglePlay(); return; }
+    if (e.key === 'Escape'){ if (inFocus) exitFocus(); else if (state.playing) pause(); return; }
+    if (typing) return;
+    if (e.key === 'f' || e.key === 'F'){ e.preventDefault(); inFocus ? exitFocus() : enterFocus(); return; }
+    if (inFocus){
+      if (e.key === ' '){ e.preventDefault(); togglePlay(); }
+      else if (e.key === 'ArrowLeft'){ e.preventDefault(); skip(-1); }
+      else if (e.key === 'ArrowRight'){ e.preventDefault(); skip(1); }
+      else if (e.key === '+' || e.key === '='){ bump(2); }
+      else if (e.key === '-'){ bump(-2); }
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.playing) holdWake(true); });
+  window.addEventListener('beforeunload', () => { if (synth) synth.cancel(); });
+
+  // ---------- init ----------
+  const SAMPLE = "Welcome to Speak It. Paste anything you like into this box, pick an accent, and press Play.\n\nAs I read, the sentence I'm on lights up, and on most devices each word lights up too. The page scrolls along with me, so you never lose your place. If you scroll away to look at something, I'll wait a few seconds before following again.\n\nTry Focus mode for a calm, full-screen page with nothing but the words. You can change the font, text size, line spacing, page colour and highlight colour to whatever is easiest on your eyes.";
+  els.text.value = store.get('text', SAMPLE);
+  els.rate.value = store.get('rate', '1');
+  els.pitch.value = store.get('pitch', '1');
+  els.showAll.checked = store.get('showAll', false);
+  applyStyle(false); syncSliders(); updateMeta();
+  selectAccent(accent, false);
+
+  if (!synth){
+    setStatus('This browser does not support speech. Try Edge, Chrome or Safari.');
+    els.play.disabled = true;
+  } else {
+    if (!loadVoices()){
+      setStatus('Loading voices...');
+      let tries = 0;
+      const poll = setInterval(() => {
+        if (loadVoices() || ++tries > 40){ clearInterval(poll); if (els.status.textContent.startsWith('Loading')) setStatus('Ready'); }
+      }, 250);
+    }
+    if (synth.addEventListener) synth.addEventListener('voiceschanged', loadVoices); else synth.onvoiceschanged = loadVoices;
+  }
+
+  try{
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http') && window.top === window.self)
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+  }catch{}
+
+  window.__speakit = { chunkText, scoreVoice, prettyName };
+}
+</script>
+</body>
+</html>
